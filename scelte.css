@@ -18,6 +18,14 @@
 .sc-card .sc-fermi{color:var(--amber)}
 .sc-card:active{background:var(--surface-2)}
 
+/* ---- la riga delle notifiche, sotto l'invito ---- */
+.sc-avvisi{display:flex;flex-direction:column;gap:8px;margin-top:8px;font:400 16px/1.4 var(--sans);color:#B3B7BE}
+.sc-avvisi.hidden{display:none}
+.sc-avvisi p{margin:0}
+.sc-avvisi button{width:100%;min-height:48px;padding:8px 13px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font:600 16px/1.4 var(--sans);cursor:pointer}
+.sc-avvisi button:active{background:var(--surface-2)}
+.sc-avvisi button:disabled{opacity:.5}
+
 /* ---- la schermata ---- */
 html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc{
