@@ -1,8 +1,6 @@
-/* Le scelte con le foto. Due versioni finche' Bruno non ha scelto:
-   A = una foto alla volta, scura come Backstage. B = tutte le foto in colonna, chiara come la pagina sul PC.
-   Spazi solo 5 8 13 21 34. Niente testi sotto i 16px. Nessuna animazione finche' la versione non e' scelta. */
-@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(font/BarlowCondensed-Bold.woff2) format("woff2")}
-@font-face{font-family:Nunito;font-weight:200 1000;font-display:swap;src:url(font/Nunito.woff2) format("woff2")}
+/* Le scelte con le foto: una foto alla volta, scura come Backstage (versione A, scelta da Bruno il 29/12/2026).
+   Spazi solo 5 8 13 21 34. Niente testi sotto i 16px.
+   Movimento: qui solo colori e pressione; i passaggi stanno in scelte.js, "movimento". */
 
 /* ---- l'invito in cima a Backstage ---- */
 .sc-card{
@@ -20,7 +18,7 @@
 .sc-card .sc-fermi{color:var(--amber)}
 .sc-card:active{background:var(--surface-2)}
 
-/* ---- struttura comune ---- */
+/* ---- la schermata ---- */
 html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc{
   position:fixed;inset:0;z-index:40;
@@ -28,6 +26,10 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
   background:var(--fondo);color:var(--inchiostro);
   font:400 17px/1.4 var(--corpo);
   --lato:16px;
+  --fondo:#121417;--carta:#1B1E23;--riga:#363B45;--inchiostro:#F2EFE9;--piano:#B3B7BE;--buio:#0B0C0E;
+  --forte:#FF8A3D;--sulforte:#1B1200;--fatto:#7A4A2A;--consiglio:#2DD4BF;--registra:#C92A30;--fuoco:#2DD4BF;
+  --corpo:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --titolo:700 24px/1.2 var(--corpo);--stretto:-.012em;
 }
 .sc button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .sc h1,.sc p,.sc figure,.sc ol{margin:0}
@@ -40,9 +42,6 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc-testa .sc-tondo{width:44px;height:44px;border:0;background:none;padding:0}
 :is(.sc,.sc-lente) svg{width:26px;height:26px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .sc-stato{flex:1;padding:0 5px;min-width:0;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sc-scambio{display:flex;border:1px solid var(--riga);border-radius:10px;overflow:hidden}
-.sc-scambio button{width:44px;height:42px;border:0;background:none;font-weight:700}
-.sc-scambio button[aria-pressed=true]{background:var(--inchiostro);color:var(--fondo)}
 .sc-barra{flex:none;display:flex;gap:3px;padding:0 var(--lato) 8px}
 .sc-barra i{flex:1;height:4px;border-radius:2px;background:var(--riga)}
 .sc-barra .data,.sc-barra .voce{background:var(--fatto)}
@@ -52,8 +51,8 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc-riga{border:0;background:none;padding:0;text-align:left;width:100%}
 .sc-fila{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .sc-fila button{border:1px solid var(--riga);background:none;border-radius:10px;min-height:44px;padding:0 13px;font-weight:600}
-.sc-corpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0;max-width:none;margin:0}
-.sc-domanda{padding:13px var(--lato);display:flex;flex-direction:column;gap:13px;max-width:640px;margin:0 auto}
+.sc-corpo{flex:1 0 210px;-webkit-mask-image:linear-gradient(#000 calc(100% - 21px),transparent);mask-image:linear-gradient(#000 calc(100% - 21px),transparent);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0;max-width:none;margin:0}
+.sc-domanda{padding:13px var(--lato) 21px;display:flex;flex-direction:column;gap:13px;max-width:640px;margin:0 auto}
 .sc h1{font:var(--titolo);letter-spacing:var(--stretto);text-wrap:balance}
 .sc-n{
   display:inline-grid;place-items:center;min-width:1.35em;height:1.25em;padding:0 .25em;margin-right:.35em;
@@ -64,7 +63,7 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc-tuo:empty{display:none}
 .sc-lista{padding-left:21px}
 
-.sc-quadro{position:relative;width:100%;background:var(--buio);overflow:hidden}
+.sc-quadro{position:relative;width:100%;max-height:100%;overflow:hidden}
 .sc-quadro img,.sc-quadro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .sc-riprova{position:absolute;inset:0;width:100%;border:0;background:none;color:#fff!important;padding:13px;font-size:16px!important}
 
@@ -95,9 +94,9 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc-suono audio{width:100%;height:44px;display:block}
 
 .sc-piede{
-  flex:none;display:flex;gap:8px;
+  flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;
   padding:8px var(--lato) calc(env(safe-area-inset-bottom) + 8px);
-  background:var(--fondo);border-top:1px solid var(--riga);
+  background:#17191D;border-top:1px solid var(--riga);
 }
 .sc-avanti{padding:0 13px;min-height:54px;border-radius:12px;border:2px solid var(--riga);background:none;font-weight:700!important}
 .sc-penna{flex:none;width:54px;padding:0}
@@ -105,57 +104,24 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc-avanti{flex:none;min-width:88px}
 .sc-avanti.pieno{background:var(--forte);border-color:var(--forte);color:var(--sulforte)}
 
-/* ---- A: scura, una foto alla volta ---- */
-.sc-a{
-  --fondo:#121417;--carta:#1B1E23;--riga:#363B45;--inchiostro:#F2EFE9;--piano:#B3B7BE;--buio:#0B0C0E;
-  --forte:#FF8A3D;--sulforte:#1B1200;--fatto:#7A4A2A;--consiglio:#2DD4BF;--registra:#C92A30;--fuoco:#2DD4BF;
-  --corpo:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-  --titolo:700 24px/1.2 var(--corpo);--stretto:-.012em;
-}
+/* ---- foto e risposte ---- */
 .sc-galleria{
   display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
   scrollbar-width:none;background:var(--buio);
   height:min(calc(100vw * var(--alta)), 34vh);
 }
-.sc-a .sc-piede{flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;background:#17191D}
-.sc-a .sc-corpo{flex:1 0 210px;-webkit-mask-image:linear-gradient(#000 calc(100% - 21px),transparent);mask-image:linear-gradient(#000 calc(100% - 21px),transparent)}
 .sc-alto{padding:5px var(--lato) 13px}
-.sc-a .sc-domanda{padding-bottom:21px}
 .sc-fila-piede{display:flex;gap:8px}
 .sc-fila-piede .sc-voce{flex:1}
 .coppie{display:grid;grid-template-columns:1fr 1fr}
 .coppie .larga{grid-column:1/-1}
 .sc-galleria::-webkit-scrollbar{display:none}
 .sc-posto{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;min-width:0}
-.sc-a .sc-quadro{max-height:100%;background:none}
 .sc-nome{padding:8px var(--lato) 0;font-size:16px;color:var(--piano);min-height:30px}
 .sc-provini{display:flex;gap:5px;padding:8px var(--lato) 0}
 .sc-provini button{flex:1;max-width:80px;height:44px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--carta)}
 .sc-provini button.ora{border-color:var(--forte)}
 .sc-provini img{width:100%;height:100%;object-fit:cover;display:block}
-
-/* ---- B: chiara, tutte le foto in colonna ---- */
-.sc-b{
-  --fondo:#efeaf4;--carta:#fff;--riga:#d5cde2;--inchiostro:#2b2444;--piano:#5d5678;--buio:#241d3f;
-  --forte:#f0702e;--sulforte:#241d3f;--fatto:#a99bd6;--consiglio:#2a7a3e;--registra:#b3262c;--fuoco:#2c6cb0;
-  --corpo:Nunito,"Segoe UI",sans-serif;
-  --titolo:700 32px/1.05 Barlow,sans-serif;--stretto:0;
-  font-weight:500;
-}
-.sc-b .sc-testa,.sc-b .sc-barra{background:#241d3f;color:#fff}
-.sc-b .sc-barra{padding-bottom:13px}
-.sc-b .sc-barra i:not([class*=o]){background:#5b5282}
-.sc-b .sc-scambio{border-color:#5b5282}
-.sc-b .sc-scambio button[aria-pressed=true]{background:#fff;color:#241d3f}
-.sc-b .sc-avviso{margin-top:8px}
-.sc-b .sc-o b,.sc-b .sc-voce b,.sc-b .sc-avanti{font-weight:800!important}
-.sc-foglio{display:flex;flex-direction:column;gap:13px;padding:0 var(--lato);max-width:640px;margin:0 auto}
-.sc-foglio .sc-quadro{border-radius:12px}
-.sc-foglio figcaption{padding-top:5px;font-weight:700}
-.sc-foglio .sc-o{margin-top:-5px}
-.sc-foglio .sc-o + figure{margin-top:21px}
-.sc-b .sc-voce{flex:1;width:auto}
-.sc-b .sc-piede{background:#fff}
 
 /* ---- la foto a schermo intero ---- */
 .sc-lente{position:fixed;inset:0;z-index:60;background:#0B0C0E;color:#fff;display:flex;flex-direction:column;font:600 17px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -166,4 +132,13 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc-lente-piede{flex:none;display:flex;align-items:center;min-height:54px;padding:0 5px env(safe-area-inset-bottom)}
 .sc-lente-piede p{flex:1;margin:0;text-align:center;text-wrap:balance}
 
-@media (min-width:700px){.sc-b .sc-piede{justify-content:center}.sc-b .sc-piede>*{max-width:300px}}
+/* ---- colori e pressione ---- */
+.sc{--fuori:cubic-bezier(.23,1,.32,1)}
+.sc-barra i{transition:background-color .2s ease}
+.sc-provini button{transition:border-color .15s ease}
+.sc-o,.sc-voce,.sc-penna,.sc-avanti,.sc-card{
+  transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .15s var(--fuori,ease-out);
+}
+@media (prefers-reduced-motion:no-preference){
+  :is(.sc-o,.sc-voce,.sc-penna,.sc-avanti,.sc-card):active{transform:scale(.98)}
+}
