@@ -3,7 +3,10 @@
 // senza dover ricordarsi di cambiare il numero di versione della cache.
 // La cache serve solo come rete di sicurezza quando il telefono è offline.
 const CACHE_NAME = 'backstage-shell';
-const SHELL_FILES = ['./', './index.html', './style.css', './app.js', './manifest.json'];
+const SHELL_FILES = ['./', './index.html', './style.css', './app.js', './manifest.json',
+  './scelte.css', './scelte.js', './font/BarlowCondensed-Bold.woff2', './font/Nunito.woff2'];
+// Le foto delle scelte gia' scaricate (scelte.js): non si buttano a ogni versione.
+const FOTO_CACHE = 'backstage-foto';
 
 self.addEventListener('install', (event)=>{
   event.waitUntil(
@@ -15,7 +18,7 @@ self.addEventListener('install', (event)=>{
 self.addEventListener('activate', (event)=>{
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== FOTO_CACHE).map(k => caches.delete(k)))
     )
   );
   self.clients.claim();
