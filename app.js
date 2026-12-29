@@ -2,7 +2,7 @@
 // Cambia SOLO questo numero a ogni modifica, prima di ricaricare i file su GitHub.
 // Compare accanto a Backstage in alto: serve a capire a colpo d'occhio
 // se il telefono sta girando la versione vecchia o quella nuova.
-const APP_VERSION = 'v12';
+const APP_VERSION = 'v13';
 
 // Regole che tengono in piedi questa pagina:
 // - il progetto e' scritto sul tasto che si preme, prima di parlare e prima di mandare;
