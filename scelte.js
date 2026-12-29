@@ -10,7 +10,7 @@
 // - il numero e' quello della pagina sul PC, anche quando le altre spariscono.
 (()=>{
 const K = { dati:'backstage_scelte_v1', coda:'backstage_scelte_coda_v1', date:'backstage_scelte_date_v1',
-            bozze:'backstage_scelte_bozze_v1', voci:'backstage_scelte_voci_v1', stile:'backstage_scelte_stile_v1' };
+            bozze:'backstage_scelte_bozze_v1', voci:'backstage_scelte_voci_v1' };
 const FOTO_CACHE = 'backstage-foto'; // lo stesso nome e' in sw.js, che non deve svuotarla
 
 const leggi = (k, vuoto)=>{ try{ return JSON.parse(localStorage.getItem(k)) || vuoto; }catch(e){ return vuoto; } };
@@ -23,11 +23,24 @@ let dati = leggi(K.dati, null);     // l'ultimo scelte.json visto
 let bozze = leggi(K.bozze, {});     // id -> { o: indice o null, nota }
 let date = leggi(K.date, {});       // id -> { nome, o, nota } risposte gia' in coda o mandate
 let voci = leggi(K.voci, {});       // id -> { ora, testo } dell'ultimo vocale registrato con quella domanda a schermo
-let stile = leggi(K.stile, 'A');
 let mazzo = [], pos = 0, aperta = false;
 let guaio = null;                   // { testo, chiavi } l'ultimo problema da far vedere
 let ultima = '';                    // conferma dell'ultima cosa mandata
 let sospesi = [];                   // vocali ancora solo sul telefono
+let viste = new Set();              // domande passate a schermo da quando e' aperta
+
+// ---------- movimento ----------
+// Pochi e brevi. Un movimento nuovo prende il posto di quello in corso, e con "riduci movimento" non parte niente.
+const FUORI = 'cubic-bezier(0.23, 1, 0.32, 1)', FOGLIO = 'cubic-bezier(0.32, 0.72, 0, 1)';
+const calma = matchMedia('(prefers-reduced-motion: reduce)');
+const inMoto = new WeakMap();
+function muovi(e, passi, durata, curva = FUORI){
+  if(inMoto.has(e)) inMoto.get(e).cancel();
+  if(calma.matches || !e.animate) return null;
+  const a = e.animate(passi, { duration:durata, easing:curva });
+  inMoto.set(e, a);
+  return a;
+}
 
 function el(tag, classe, testo){
   const e = document.createElement(tag);
@@ -66,12 +79,29 @@ async function aggiorna(){
     if(!res.ok) throw erroreGitHub(res.status, true);
     dati = await res.json();
     scrivi(K.dati, dati);
+    accogli();
     if(guaio && guaio.da === 'lettura') guaio = null;
   }catch(e){
     guaio = { ...spiega(e), da:'lettura' };
   }
   disegnaCard();
   if(aperta) disegnaTesta();
+}
+// Domande arrivate mentre sta rispondendo: vanno in fondo. Quella a schermo, i numeri e lo scorrimento non si toccano.
+function accogli(){
+  if(!aperta) return;
+  const nuove = daFare().filter(d => !mazzo.some(x => x.id === d.id));
+  if(!nuove.length) return;
+  const allaFine = pos === mazzo.length;
+  mazzo.push(...nuove);
+  if(!trascrivo) ultima = nuove.length === 1 ? 'Una domanda nuova' : `${nuove.length} domande nuove`;
+  if(allaFine){
+    const giu = el_.corpo.scrollTop;
+    pos = mazzo.length;
+    disegnaDomanda();
+    el_.corpo.scrollTop = giu;
+  }
+  faiScorta();
 }
 const daFare = ()=> dati ? dati.domande.filter(d => !date[d.id]) : [];
 const intatte = ()=> daFare().filter(d => !voci[d.id]);
@@ -128,6 +158,7 @@ function quadro(d, i){
   const q = el('div', 'sc-quadro');
   q.style.aspectRatio = `${m.w} / ${m.h}`;
   const prova = ()=>{
+    const chiesta = performance.now();
     q.textContent = '';
     q.classList.remove('manca');
     media(m.f).then(async url=>{
@@ -141,6 +172,7 @@ function quadro(d, i){
       const im = el('img');
       im.alt = m.c || d.titolo;
       im.draggable = false;
+      im.onload = ()=>{ if(performance.now() - chiesta > 150) muovi(im, [{ opacity:0 }, { opacity:1 }], 150); }; // solo se si e' fatta aspettare
       im.src = url;
       q.replaceChildren(im);
     }).catch(()=>{
@@ -149,7 +181,7 @@ function quadro(d, i){
     });
   };
   prova();
-  if(!m.video) q.addEventListener('click', ()=>{ if(q.querySelector('img')) apriLente(d, i); });
+  if(!m.video) q.addEventListener('click', ()=>{ if(q.querySelector('img')) apriLente(d, i, q); });
   return q;
 }
 const nomeFoto = m => m.c || (m.v ? m.v : '');
@@ -196,17 +228,21 @@ function apri(){
   pos = primo < 0 ? 0 : primo;
   aperta = true;
   ultima = '';
+  viste = new Set();
   casa.classList.remove('hidden');
   document.documentElement.classList.add('sc-ferma');
   disegna();
+  muovi(casa, [{ opacity:0, transform:'translateY(12px)' }, { opacity:1, transform:'none' }], 220);
   faiScorta();
   spedisci();
 }
 function chiudi(){
   if(reg) fermaVoce();
   aperta = false;
-  casa.classList.add('hidden');
-  casa.textContent = '';
+  const via = ()=>{ if(aperta) return; casa.classList.add('hidden'); casa.textContent = ''; };
+  const a = muovi(casa, [{ opacity:1, transform:'none' }, { opacity:0, transform:'translateY(12px)' }], 150);
+  if(a){ casa.style.pointerEvents = 'none'; a.onfinish = via; }
+  else via();
   document.documentElement.classList.remove('sc-ferma');
   disegnaCard();
   aggiorna();
@@ -214,22 +250,17 @@ function chiudi(){
 
 const el_ = {}; // i pezzi vivi della schermata
 function disegna(){
-  casa.className = 'sc sc-' + stile.toLowerCase();
+  casa.className = 'sc';
+  casa.style.pointerEvents = '';
   casa.textContent = '';
   const testa = el('header', 'sc-testa');
   el_.stato = el('p', 'sc-stato');
   el_.stato.setAttribute('aria-live', 'polite');
-  const scambio = el('div', 'sc-scambio');
-  for(const s of ['A','B']){
-    const b = tasto('', s, ()=>{ if(stile === s) return; stile = s; scrivi(K.stile, s); disegna(); }, 'Versione ' + s);
-    b.setAttribute('aria-pressed', stile === s);
-    scambio.append(b);
-  }
   const chiudo = tasto('sc-tondo', '', chiudi, 'Chiudi le scelte');
   chiudo.append(icona('M6 6l12 12M18 6L6 18'));
   el_.indietro = tasto('sc-tondo', '', ()=> vai(pos - 1), 'Domanda di prima');
   el_.indietro.append(icona('M15 5l-7 7 7 7'));
-  testa.append(chiudo, el_.indietro, el_.stato, scambio);
+  testa.append(chiudo, el_.indietro, el_.stato);
   el_.barra = el('div', 'sc-barra');
   el_.avviso = el('div', 'sc-avviso');
   el_.corpo = el('main', 'sc-corpo');
@@ -241,9 +272,14 @@ function disegna(){
 function disegnaTesta(){
   const n = mazzo.filter(d => !date[d.id] && !voci[d.id]).length;
   const inCoda = leggi(K.coda, []).length;
-  el_.stato.textContent = reg ? 'Ti ascolto' : inCoda && guaio ? `${inCoda} in attesa`
+  const detto = reg ? 'Ti ascolto' : inCoda && guaio ? `${inCoda} in attesa`
     : ultima || (n === 0 ? 'Hai finito' : n === 1 ? 'Ne manca una' : `Ne mancano ${n}`);
-  el_.barra.replaceChildren(...mazzo.map((d, i)=> el('i', (date[d.id] ? 'data ' : voci[d.id] ? 'voce ' : '') + (i === pos ? 'ora' : ''))));
+  if(el_.stato.textContent !== detto){
+    if(el_.stato.textContent) muovi(el_.stato, [{ opacity:0, transform:'translateY(4px)' }, { opacity:1, transform:'none' }], 150);
+    el_.stato.textContent = detto;
+  }
+  while(el_.barra.children.length < mazzo.length) el_.barra.append(el('i')); // restano gli stessi, cosi' il colore passa
+  mazzo.forEach((d, i)=> el_.barra.children[i].className = (date[d.id] ? 'data ' : voci[d.id] ? 'voce ' : '') + (i === pos ? 'ora' : ''));
 
   el_.avviso.textContent = '';
   const v = sospesi.find(x => x.errore);
@@ -260,20 +296,24 @@ function disegnaTesta(){
   }
 }
 
-function disegnaDomanda(){
+function disegnaDomanda(verso){
   const c = el_.corpo;
   c.textContent = '';
   c.scrollTop = 0;
   const d = mazzo[pos];
   casa.classList.toggle('finita', !d);
   if(!d) disegnaFine(c);
-  else if(stile === 'A') disegnaA(c, d);
-  else disegnaB(c, d);
+  else{ viste.add(d.id); disegnaFoto(c, d); }
   disegnaPiede();
   disegnaTesta();
   misuraFoto();
+  if(!verso) return;
+  // il contenuto arriva dal lato in cui si va; le risposte non si spostano, sono sotto il pollice
+  muovi(c, [{ opacity:0, transform:`translateX(${verso * 21}px)` }, { opacity:1, transform:'none' }], 200);
+  const r = el_.piede.querySelector('.sc-risposte');
+  if(r) muovi(r, [{ opacity:0 }, { opacity:1 }], 150);
 }
-// In A la foto sta tutta sopra le risposte, qualunque sia il telefono
+// La foto sta tutta sopra le risposte, qualunque sia il telefono
 function misuraFoto(){
   const g = casa.querySelector('.sc-galleria');
   if(!g) return;
@@ -367,8 +407,8 @@ function risposte(d){
   return r;
 }
 
-// A: una foto alla volta. Foto e testo sopra, risposte sempre ferme sotto il pollice
-function disegnaA(c, d){
+// Una foto alla volta. Foto e testo sopra, risposte sempre ferme sotto il pollice
+function disegnaFoto(c, d){
   const alto = el('div', 'sc-alto');
   alto.append(titolo(d));
   c.append(alto);
@@ -406,32 +446,6 @@ function disegnaA(c, d){
   c.append(t);
 }
 
-// B: tutte le foto insieme, la risposta sotto la sua foto
-function disegnaB(c, d){
-  const t = el('div', 'sc-domanda');
-  t.append(titolo(d), parole(d));
-  c.append(t);
-  const messe = new Set();
-  const foglio = el('div', 'sc-foglio');
-  d.foto.forEach((m, i)=>{
-    const f = el('figure');
-    f.append(quadro(d, i));
-    if(nomeFoto(m)) f.append(el('figcaption', '', nomeFoto(m)));
-    foglio.append(f);
-    if(m.v && !d.foto.slice(i + 1).some(x => x.v === m.v))
-      d.opzioni.forEach((o, j)=>{
-        if(o.t === m.v || o.t.startsWith(m.v + '.')){ messe.add(j); foglio.append(opzione(d, j)); }
-      });
-  });
-  c.append(foglio);
-  const fine = el('div', 'sc-domanda');
-  if(d.suoni.length) fine.append(suoni(d));
-  const r = el('div', 'sc-risposte');
-  d.opzioni.forEach((o, i)=>{ if(!messe.has(i)) r.append(opzione(d, i)); });
-  fine.append(r, nota(d));
-  c.append(fine);
-}
-
 function disegnaPiede(){
   const p = el_.piede, d = mazzo[pos];
   p.textContent = '';
@@ -442,24 +456,21 @@ function disegnaPiede(){
       vai(pos + 1);
     })
                    : tasto('sc-avanti', 'Chiudi', chiudi);
-  if(stile === 'B') p.append(voce(), avanti);
-  else{
-    const fila = el('div', 'sc-fila-piede');
-    fila.append(voce());
-    if(d){
-      p.append(risposte(d));
-      const penna = tasto('sc-penna', '', ()=>{
-        let n = el_.corpo.querySelector('.sc-nota');
-        if(!n){ n = nota(d); el_.corpo.lastElementChild.append(n); }
-        n.focus();
-        n.scrollIntoView({ block:'nearest' });
-      }, 'Scrivi due parole');
-      penna.append(icona('M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3'));
-      fila.append(penna);
-    }
-    fila.append(avanti);
-    p.append(fila);
+  const fila = el('div', 'sc-fila-piede');
+  fila.append(voce());
+  if(d){
+    p.append(risposte(d));
+    const penna = tasto('sc-penna', '', ()=>{
+      let n = el_.corpo.querySelector('.sc-nota');
+      if(!n){ n = nota(d); el_.corpo.lastElementChild.append(n); }
+      n.focus();
+      n.scrollIntoView({ block:'nearest' });
+    }, 'Scrivi due parole');
+    penna.append(icona('M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3'));
+    fila.append(penna);
   }
+  fila.append(avanti);
+  p.append(fila);
   aggiornaAvanti();
 }
 function aggiornaAvanti(){
@@ -480,15 +491,18 @@ function icona(tratto){
 let arrivo = 0;
 function vai(i){
   arrivo = Date.now();
+  const prima = pos;
   pos = Math.max(0, Math.min(mazzo.length, i));
   segnaSchermo();
-  disegnaDomanda();
+  disegnaDomanda(Math.sign(pos - prima));
 }
 
 function disegnaFine(c){
   const t = el('div', 'sc-domanda');
   const saltate = mazzo.filter(d => !date[d.id] && !voci[d.id]);
-  t.append(el('h1', '', saltate.length ? 'Queste le hai saltate' : 'Hai finito'));
+  const mai = saltate.filter(d => !viste.has(d.id)).length; // arrivate adesso
+  t.append(el('h1', '', !saltate.length ? 'Hai finito' : !mai ? 'Queste le hai saltate' : mai < saltate.length ? 'Queste sono ancora aperte'
+    : mai === 1 ? 'È arrivata una domanda nuova' : `Sono arrivate ${mai} domande nuove`));
   t.append(el('p', 'sc-testo', saltate.length ? 'Se vuoi, tocca e rispondi adesso.' : 'Le tue risposte arrivano alle chat, che le mettono al lavoro.'));
   const r = el('div', 'sc-risposte');
   saltate.forEach(d=>{
@@ -620,7 +634,7 @@ async function finitaVoce(io){
     durata_s: Math.round((adesso - io.t0) / 1000), a_schermo: io.schermo,
     toccate: visti.map(id => mazzo.find(d => d.id === id)).filter(d => d && scelta(d).o !== null)
       .map(d => ({ n:d.n, id:d.id, opzione:d.opzioni[scelta(d).o].t, mandata: !!date[d.id] && !daMandare(d) })),
-    aperte: daFare().map(d => ({ n:d.n, id:d.id, titolo:d.titolo, opzioni:d.opzioni.map(o => o.t) })) } };
+    aperte: mazzo.filter(d => !date[d.id]).map(d => ({ n:d.n, id:d.id, titolo:d.titolo, opzioni:d.opzioni.map(o => o.t) })) } };
   const salvato = await cassa('readwrite', s => s.put(v)).then(()=> true, ()=> false);
   if(!salvato) v.soloInMemoria = true;
   sospesi.push(v);
@@ -711,7 +725,7 @@ async function buttaVocale(v){
 // Due dita per ingrandire, doppio tocco per entrare e uscire. Passando da una foto
 // all'altra coi tasti l'ingrandimento resta: si confronta lo stesso punto.
 let giraFoto = false;
-function apriLente(d, i){
+function apriLente(d, i, da){
   const w = el('div', 'sc-lente'), palco = el('div', 'sc-palco'), im = el('img');
   const nome = el('p'), dita = new Map();
   let z = 1, x = 0, y = 0, base = { w:0, h:0 }, gesto = null, tocco = null;
@@ -724,6 +738,30 @@ function apriLente(d, i){
     x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
     im.style.width = m.w * k + 'px'; im.style.height = m.h * k + 'px';
     im.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px) scale(${z})${r ? ' rotate(90deg)' : ''}`;
+  };
+  // zoom col doppio tocco: si passa dal punto in cui e' adesso; se un dito arriva a meta', riparte da li'
+  const passa = (prima, durata, curva)=> muovi(im, [{ transform:prima }, { transform:im.style.transform }], durata, curva);
+  const ferma = ()=>{
+    const a = inMoto.get(im);
+    if(!a || a.playState !== 'running') return;
+    const m = new DOMMatrix(getComputedStyle(im).transform);
+    a.cancel();
+    z = Math.max(1, Math.hypot(m.a, m.b)); x = m.e + im.offsetWidth / 2; y = m.f + im.offsetHeight / 2;
+    mette();
+  };
+  // dove sta la foto nella domanda, scritto come posizione dell'immagine grande
+  const daQui = ()=>{
+    const q = da && da.isConnected && da.getBoundingClientRect(), p = palco.getBoundingClientRect(), m = d.foto[i];
+    if(!q || !q.width || !im.offsetWidth) return null;
+    const k = Math.min(q.width / m.w, q.height / m.h) * m.w / im.offsetWidth;
+    return `translate(-50%,-50%) translate(${q.left + q.width/2 - p.left - p.width/2}px,${q.top + q.height/2 - p.top - p.height/2}px) scale(${k})`;
+  };
+  // vola una foto sola: quella nella domanda si nasconde finche' la grande e' aperta, e sfuma solo il resto
+  const nascosta = q =>{ if(da) da.style.visibility = ''; da = q; if(da) da.style.visibility = 'hidden'; };
+  const sfuma = (dal, al, durata)=>{
+    muovi(alto, [{ opacity:dal }, { opacity:al }], durata);
+    muovi(sotto, [{ opacity:dal }, { opacity:al }], durata);
+    return muovi(w, [{ backgroundColor:`rgba(11,12,14,${dal})` }, { backgroundColor:`rgba(11,12,14,${al})` }], durata);
   };
   const mostra = j =>{
     i = (j + d.foto.length) % d.foto.length;
@@ -739,7 +777,7 @@ function apriLente(d, i){
     gesto = p.length === 2 ? { due:true, d:Math.hypot(p[0].x-p[1].x, p[0].y-p[1].y), z, m:{ x:(p[0].x+p[1].x)/2, y:(p[0].y+p[1].y)/2 } }
       : p.length === 1 ? { da:p[0], x, y } : null;
   };
-  palco.addEventListener('pointerdown', e=>{ palco.setPointerCapture(e.pointerId); dita.set(e.pointerId, punto(e)); avvia();
+  palco.addEventListener('pointerdown', e=>{ ferma(); palco.setPointerCapture(e.pointerId); dita.set(e.pointerId, punto(e)); avvia();
     tocco = dita.size === 1 ? { p:punto(e), t:e.timeStamp, prima:tocco } : null; });
   palco.addEventListener('pointermove', e=>{
     if(!dita.has(e.pointerId)) return;
@@ -762,7 +800,7 @@ function apriLente(d, i){
     const dx = p.x - g.da.x, dy = p.y - g.da.y;
     if(Math.hypot(dx, dy) < 10){
       const q = tocco && tocco.prima;
-      if(q && e.timeStamp - q.t < 350 && Math.hypot(p.x - q.p.x, p.y - q.p.y) < 40){ if(z > 1){ z = 1; mette(); } else zoomA(2.5, p); tocco = null; }
+      if(q && e.timeStamp - q.t < 350 && Math.hypot(p.x - q.p.x, p.y - q.p.y) < 40){ const prima = im.style.transform; if(z > 1){ z = 1; mette(); } else zoomA(2.5, p); passa(prima, 220); tocco = null; }
       return;
     }
     tocco = null;
@@ -775,7 +813,22 @@ function apriLente(d, i){
   palco.addEventListener('pointerup', su);
   palco.addEventListener('pointercancel', su);
   const tasti = e=>{ if(e.key === 'Escape') via(); if(e.key === 'ArrowRight') mostra(i+1); if(e.key === 'ArrowLeft') mostra(i-1); };
-  const via = ()=>{ w.remove(); removeEventListener('resize', mette); removeEventListener('keydown', tasti); };
+  let esco = false;
+  const via = ()=>{
+    if(esco) return;
+    esco = true;
+    removeEventListener('resize', mette); removeEventListener('keydown', tasti);
+    w.style.pointerEvents = 'none';
+    // si torna sulla foto che stava guardando, non su quella da cui era entrato
+    const g = casa.querySelector('.sc-galleria');
+    if(g && g.children[i]){ g.scrollLeft = i * g.clientWidth; nascosta(g.children[i].firstElementChild); }
+    const fine = ()=>{ w.remove(); nascosta(null); };
+    const la = daQui(), a = la ? sfuma(1, 0, 180) : muovi(w, [{ opacity:1 }, { opacity:0 }], 180);
+    if(!a){ fine(); return; }
+    // resta ferma all'arrivo finche' la schermata grande non e' tolta, sennò lampeggia
+    if(la){ const v = muovi(im, [{ transform:getComputedStyle(im).transform }, { transform:la }], 180); v.effect.updateTiming({ fill:'forwards' }); a.effect.updateTiming({ fill:'forwards' }); }
+    a.onfinish = fine;
+  };
   const sotto = el('div', 'sc-lente-piede');
   if(d.foto.length > 1) sotto.append(tasto('', '', ()=> mostra(i-1), 'Foto di prima'));
   sotto.append(nome);
@@ -791,16 +844,22 @@ function apriLente(d, i){
   addEventListener('resize', mette);
   addEventListener('keydown', tasti);
   mostra(i);
+  const la = daQui();
+  if(la){ sfuma(0, 1, 150); passa(la, 260, FOGLIO); }
+  else muovi(w, [{ opacity:0 }, { opacity:1 }], 150);
+  nascosta(da);
 }
 
 // ---------- avvio ----------
 function riparti(){ lavoraVocali(); spedisci(); }
 addEventListener('online', ()=>{ riparti(); aggiorna(); });
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ riparti(); if(!aperta) aggiorna(); } });
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ riparti(); aggiorna(); } });
+let battiti = 0;
 setInterval(()=>{ // finche' qualcosa aspetta solo la rete, si riprova
   if(document.hidden) return;
   if(leggi(K.coda, []).length && !(guaio && guaio.chiavi)) spedisci();
   if(sospesi.length && sospesi.every(v => v.rete)) lavoraVocali();
+  if(aperta && ++battiti % 4 === 0) aggiorna(); // ogni due minuti: ci sono domande nuove?
 }, 30000);
 document.getElementById('saveSettingsBtn').addEventListener('click', ()=>{ guaio = null; riparti(); aggiorna(); if(aperta) disegnaTesta(); });
 
