@@ -1,0 +1,169 @@
+/* Le scelte con le foto. Due versioni finche' Bruno non ha scelto:
+   A = una foto alla volta, scura come Backstage. B = tutte le foto in colonna, chiara come la pagina sul PC.
+   Spazi solo 5 8 13 21 34. Niente testi sotto i 16px. Nessuna animazione finche' la versione non e' scelta. */
+@font-face{font-family:Barlow;font-weight:700;font-display:swap;src:url(font/BarlowCondensed-Bold.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:200 1000;font-display:swap;src:url(font/Nunito.woff2) format("woff2")}
+
+/* ---- l'invito in cima a Backstage ---- */
+.sc-card{
+  display:flex;align-items:stretch;gap:0;width:100%;
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  padding:0;overflow:hidden;color:var(--text);
+  font:400 16px/1.4 var(--sans);text-align:left;cursor:pointer;
+}
+.sc-card.piena{flex-direction:column;border-color:var(--amber)}
+.sc-card img{width:100%;aspect-ratio:21/9;object-fit:cover;display:block}
+.sc-card-testi{display:flex;flex-direction:column;gap:5px;padding:13px}
+.sc-card b{font-size:17px;font-weight:600}
+.sc-card.piena b{font-size:24px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+.sc-card span span{color:#B3B7BE}
+.sc-card .sc-fermi{color:var(--amber)}
+.sc-card:active{background:var(--surface-2)}
+
+/* ---- struttura comune ---- */
+html.sc-ferma,html.sc-ferma body{overflow:hidden}
+.sc{
+  position:fixed;inset:0;z-index:40;
+  display:flex;flex-direction:column;
+  background:var(--fondo);color:var(--inchiostro);
+  font:400 17px/1.4 var(--corpo);
+  --lato:16px;
+}
+.sc button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sc h1,.sc p,.sc figure,.sc ol{margin:0}
+.sc :focus-visible{outline:3px solid var(--fuoco);outline-offset:2px}
+.sc-testa{
+  flex:none;display:flex;align-items:center;gap:8px;
+  padding:calc(env(safe-area-inset-top) + 5px) 8px 5px;
+}
+.sc-tondo:disabled{opacity:.3}
+.sc-testa .sc-tondo{width:44px;height:44px;border:0;background:none;padding:0}
+:is(.sc,.sc-lente) svg{width:26px;height:26px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.sc-stato{flex:1;padding:0 5px;min-width:0;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-scambio{display:flex;border:1px solid var(--riga);border-radius:10px;overflow:hidden}
+.sc-scambio button{width:44px;height:42px;border:0;background:none;font-weight:700}
+.sc-scambio button[aria-pressed=true]{background:var(--inchiostro);color:var(--fondo)}
+.sc-barra{flex:none;display:flex;gap:3px;padding:0 var(--lato) 8px}
+.sc-barra i{flex:1;height:4px;border-radius:2px;background:var(--riga)}
+.sc-barra .data,.sc-barra .voce{background:var(--fatto)}
+.sc-barra .ora{background:var(--forte)}
+.sc-avviso:empty{display:none}
+.sc-avviso{flex:none;margin:0 var(--lato) 8px;padding:13px;border-radius:12px;background:var(--carta);border:1px solid var(--forte);font-size:16px}
+.sc-riga{border:0;background:none;padding:0;text-align:left;width:100%}
+.sc-fila{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sc-fila button{border:1px solid var(--riga);background:none;border-radius:10px;min-height:44px;padding:0 13px;font-weight:600}
+.sc-corpo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0;max-width:none;margin:0}
+.sc-domanda{padding:13px var(--lato);display:flex;flex-direction:column;gap:13px;max-width:640px;margin:0 auto}
+.sc h1{font:var(--titolo);letter-spacing:var(--stretto);text-wrap:balance}
+.sc-n{
+  display:inline-grid;place-items:center;min-width:1.35em;height:1.25em;padding:0 .25em;margin-right:.35em;
+  border-radius:.25em;background:var(--forte);color:var(--sulforte);vertical-align:baseline;letter-spacing:0;
+}
+.sc-testo{text-wrap:pretty}
+.sc-tuo{font-weight:600;scroll-margin-bottom:21px}
+.sc-tuo:empty{display:none}
+.sc-lista{padding-left:21px}
+
+.sc-quadro{position:relative;width:100%;background:var(--buio);overflow:hidden}
+.sc-quadro img,.sc-quadro video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sc-riprova{position:absolute;inset:0;width:100%;border:0;background:none;color:#fff!important;padding:13px;font-size:16px!important}
+
+.sc-risposte{display:flex;flex-direction:column;gap:8px}
+.sc-o,.sc-voce{
+  width:100%;min-height:54px;padding:8px 13px;border-radius:12px;
+  border:2px solid var(--riga);background:var(--carta);text-align:left;
+}
+.sc-o b{display:block;font-weight:700;line-height:1.25}
+.sc-o small{display:block;font-size:16px;line-height:1.35;color:var(--piano)}
+.sc-si{color:var(--consiglio);font-weight:700}
+.sc-o:active,.sc-voce:active{border-color:var(--forte)}
+.sc-o[aria-pressed=true]{background:var(--forte);border-color:var(--forte);color:var(--sulforte)}
+.sc-o[aria-pressed=true] :is(small,.sc-si){color:inherit}
+.sc-voce{display:flex;align-items:center;gap:10px;padding:8px 11px;min-width:0}
+.sc-voce b{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-voce i{flex:none;width:18px;height:18px;border-radius:50%;background:var(--forte)}
+.sc-voce.accesa{background:var(--registra);border-color:var(--registra);color:#fff}
+.sc-voce.accesa i{background:#fff;border-radius:3px}
+.sc .sc-nota{
+  width:100%;font:inherit;font-size:17px;color:inherit;background:var(--carta);
+  border:2px solid var(--riga);border-radius:12px;padding:8px 13px;min-height:54px;resize:none;display:block;
+}
+.sc-nota::placeholder{color:var(--piano);opacity:1}
+
+.sc-suoni{display:flex;flex-direction:column;gap:13px}
+.sc-suono b{display:block;font-weight:700;margin-bottom:5px}
+.sc-suono audio{width:100%;height:44px;display:block}
+
+.sc-piede{
+  flex:none;display:flex;gap:8px;
+  padding:8px var(--lato) calc(env(safe-area-inset-bottom) + 8px);
+  background:var(--fondo);border-top:1px solid var(--riga);
+}
+.sc-avanti{padding:0 13px;min-height:54px;border-radius:12px;border:2px solid var(--riga);background:none;font-weight:700!important}
+.sc-penna{flex:none;width:54px;padding:0}
+.sc-penna{border-radius:12px;border:2px solid var(--riga);background:var(--carta)}
+.sc-avanti{flex:none;min-width:88px}
+.sc-avanti.pieno{background:var(--forte);border-color:var(--forte);color:var(--sulforte)}
+
+/* ---- A: scura, una foto alla volta ---- */
+.sc-a{
+  --fondo:#121417;--carta:#1B1E23;--riga:#363B45;--inchiostro:#F2EFE9;--piano:#B3B7BE;--buio:#0B0C0E;
+  --forte:#FF8A3D;--sulforte:#1B1200;--fatto:#7A4A2A;--consiglio:#2DD4BF;--registra:#C92A30;--fuoco:#2DD4BF;
+  --corpo:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --titolo:700 24px/1.2 var(--corpo);--stretto:-.012em;
+}
+.sc-galleria{
+  display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;
+  scrollbar-width:none;background:var(--buio);
+  height:min(calc(100vw * var(--alta)), 34vh);
+}
+.sc-a .sc-piede{flex-direction:column;flex:0 1 auto;min-height:0;overflow-y:auto;background:#17191D}
+.sc-a .sc-corpo{flex:1 0 210px;-webkit-mask-image:linear-gradient(#000 calc(100% - 21px),transparent);mask-image:linear-gradient(#000 calc(100% - 21px),transparent)}
+.sc-alto{padding:5px var(--lato) 13px}
+.sc-a .sc-domanda{padding-bottom:21px}
+.sc-fila-piede{display:flex;gap:8px}
+.sc-fila-piede .sc-voce{flex:1}
+.coppie{display:grid;grid-template-columns:1fr 1fr}
+.coppie .larga{grid-column:1/-1}
+.sc-galleria::-webkit-scrollbar{display:none}
+.sc-posto{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;min-width:0}
+.sc-a .sc-quadro{max-height:100%;background:none}
+.sc-nome{padding:8px var(--lato) 0;font-size:16px;color:var(--piano);min-height:30px}
+.sc-provini{display:flex;gap:5px;padding:8px var(--lato) 0}
+.sc-provini button{flex:1;max-width:80px;height:44px;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--carta)}
+.sc-provini button.ora{border-color:var(--forte)}
+.sc-provini img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* ---- B: chiara, tutte le foto in colonna ---- */
+.sc-b{
+  --fondo:#efeaf4;--carta:#fff;--riga:#d5cde2;--inchiostro:#2b2444;--piano:#5d5678;--buio:#241d3f;
+  --forte:#f0702e;--sulforte:#241d3f;--fatto:#a99bd6;--consiglio:#2a7a3e;--registra:#b3262c;--fuoco:#2c6cb0;
+  --corpo:Nunito,"Segoe UI",sans-serif;
+  --titolo:700 32px/1.05 Barlow,sans-serif;--stretto:0;
+  font-weight:500;
+}
+.sc-b .sc-testa,.sc-b .sc-barra{background:#241d3f;color:#fff}
+.sc-b .sc-barra{padding-bottom:13px}
+.sc-b .sc-barra i:not([class*=o]){background:#5b5282}
+.sc-b .sc-scambio{border-color:#5b5282}
+.sc-b .sc-scambio button[aria-pressed=true]{background:#fff;color:#241d3f}
+.sc-b .sc-avviso{margin-top:8px}
+.sc-b .sc-o b,.sc-b .sc-voce b,.sc-b .sc-avanti{font-weight:800!important}
+.sc-foglio{display:flex;flex-direction:column;gap:13px;padding:0 var(--lato);max-width:640px;margin:0 auto}
+.sc-foglio .sc-quadro{border-radius:12px}
+.sc-foglio figcaption{padding-top:5px;font-weight:700}
+.sc-foglio .sc-o{margin-top:-5px}
+.sc-foglio .sc-o + figure{margin-top:21px}
+.sc-b .sc-voce{flex:1;width:auto}
+.sc-b .sc-piede{background:#fff}
+
+/* ---- la foto a schermo intero ---- */
+.sc-lente{position:fixed;inset:0;z-index:60;background:#0B0C0E;color:#fff;display:flex;flex-direction:column;font:600 17px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.sc-lente button{min-width:54px;height:54px;border:0;background:none;color:#fff;font:inherit;font-size:18px;cursor:pointer;padding:0 13px}
+.sc-lente-testa{flex:none;display:flex;justify-content:space-between;padding:env(safe-area-inset-top) 5px 0}
+.sc-palco{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none}
+.sc-palco img{position:absolute;left:50%;top:50%;max-width:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;pointer-events:none}
+.sc-lente-piede{flex:none;display:flex;align-items:center;min-height:54px;padding:0 5px env(safe-area-inset-bottom)}
+.sc-lente-piede p{flex:1;margin:0;text-align:center;text-wrap:balance}
+
+@media (min-width:700px){.sc-b .sc-piede{justify-content:center}.sc-b .sc-piede>*{max-width:300px}}
