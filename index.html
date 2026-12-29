@@ -11,6 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="scelte.css">
 </head>
 <body>
 
@@ -27,6 +28,9 @@
 <section class="active-strip hidden" id="activeStrip" aria-label="Progetti in corso"></section>
 
 <main>
+
+  <!-- SCELTE CON LE FOTO: riempito da scelte.js -->
+  <button type="button" id="scelteCard" class="sc-card hidden"></button>
 
   <!-- STATO / METER -->
   <section class="stage" id="stage">
@@ -68,6 +72,8 @@
   </section>
 
 </main>
+
+<div id="scelte" class="hidden"></div>
 
 <!-- SETTINGS MODAL -->
 <div id="settingsModal" class="modal hidden">
@@ -132,5 +138,6 @@
 </div>
 
 <script src="app.js"></script>
+<script src="scelte.js"></script>
 </body>
 </html>
