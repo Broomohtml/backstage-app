@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Backstage — Inbox idee</title>
+<title>Backstage</title>
 <meta name="theme-color" content="#121417">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -15,126 +15,108 @@
 </head>
 <body>
 
-<header class="topbar">
-  <div class="wordmark">
-    <span class="wordmark-dot"></span>
-    <span>BACKSTAGE</span>
-    <span class="wordmark-ver" id="appVersion"></span>
-  </div>
-  <button id="settingsBtn" class="icon-btn" aria-label="Impostazioni">⚙</button>
-</header>
+<!-- I tratti delle icone, uno stile solo: li usano anche i tasti creati da app.js -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-voce" viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="i-foto" viewBox="0 0 24 24"><path d="M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z"/></symbol>
+  <symbol id="i-penna" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19l-4 1zM14 7l3 3"/></symbol>
+  <symbol id="i-imposta" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9M15.5 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></symbol>
+  <symbol id="i-via" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-fatto" viewBox="0 0 24 24"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-guaio" viewBox="0 0 24 24"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5v5M12 16.2v.01"/></symbol>
+  <symbol id="i-piu" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
 
-<!-- PROGETTI IN CORSO -->
-<section class="active-strip hidden" id="activeStrip" aria-label="Progetti in corso"></section>
+<div class="app" id="app">
+  <header class="testa">
+    <h1>Backstage</h1>
+    <span class="versione" id="appVersion"></span>
+    <button type="button" id="settingsBtn" class="tondo" aria-label="Impostazioni"><svg><use href="#i-imposta"/></svg></button>
+  </header>
 
-<main>
+  <main class="vista">
+    <!-- SCELTE CON LE FOTO: riempito da scelte.js -->
+    <button type="button" id="scelteCard" class="sc-card hidden"></button>
 
-  <!-- SCELTE CON LE FOTO: riempito da scelte.js -->
-  <button type="button" id="scelteCard" class="sc-card hidden"></button>
+    <section class="ultimi" aria-labelledby="ultimiTitolo">
+      <h2 id="ultimiTitolo">Ultimi appunti</h2>
+      <ul id="logList"></ul>
+      <p id="logEmpty" class="vuoto">Ancora niente. Scegli il progetto, tocca Parla e racconta.</p>
+    </section>
+  </main>
 
-  <!-- STATO / METER -->
-  <section class="stage" id="stage">
-    <div class="meter" id="meter" aria-hidden="true">
-      <div class="meter-bar"></div><div class="meter-bar"></div><div class="meter-bar"></div>
-      <div class="meter-bar"></div><div class="meter-bar"></div><div class="meter-bar"></div>
-      <div class="meter-bar"></div><div class="meter-bar"></div><div class="meter-bar"></div>
+  <!-- IL BANCO: sempre sotto il pollice. Il progetto e' scritto sul tasto che si preme -->
+  <footer class="banco" id="banco">
+    <p id="statusLine" class="stato" role="status"></p>
+    <div id="fermo" class="fermo hidden">
+      <p id="fermoTesto"></p>
+      <div><button type="button" id="fermoRiprova">Riprova</button><button type="button" id="fermoButta">Butta</button></div>
     </div>
-    <button id="recordBtn" class="record-btn" aria-label="Registra vocale">
-      <span class="record-icon"></span>
-    </button>
-    <p class="stage-label" id="stageLabel">TOCCA PER PARLARE</p>
-  </section>
-
-  <!-- CAPTURE FORM -->
-  <section class="rack">
-    <textarea id="noteText" placeholder="…oppure scrivi/incolla qui un'idea, un testo, un appunto" rows="3"></textarea>
-
-    <div id="imagePreviewWrap" class="image-preview-wrap hidden">
-      <img id="imagePreview" alt="Anteprima immagine">
-      <button id="removeImageBtn" class="chip-remove" aria-label="Rimuovi immagine">✕</button>
+    <div id="foglio" class="foglio hidden">
+      <div id="imagePreviewWrap" class="provino hidden">
+        <img id="imagePreview" alt="La foto da mandare">
+        <button type="button" id="removeImageBtn" aria-label="Togli la foto"><svg><use href="#i-via"/></svg></button>
+      </div>
+      <textarea id="noteText" rows="2" placeholder="Scrivi o incolla qui" aria-label="Testo dell'appunto"></textarea>
     </div>
-
-    <div class="rack-controls">
-      <label class="ghost-btn" for="imageInput">📎 Immagine</label>
-      <input type="file" id="imageInput" accept="image/*" hidden>
-      <button id="saveBtn" class="primary-btn" disabled>Smista →</button>
+    <div id="progetti" class="progetti" role="group" aria-label="Di che progetto parli"></div>
+    <div class="tasti">
+      <button type="button" id="fotoBtn" class="lato" aria-label="Aggiungi una foto"><svg><use href="#i-foto"/></svg></button>
+      <button type="button" id="recordBtn" class="parla"><svg><use href="#i-voce"/></svg><span><b id="parlaTesto">Parla</b><small id="parlaDi"></small></span></button>
+      <button type="button" id="scriviBtn" class="lato" aria-label="Scrivi"><svg><use href="#i-penna"/></svg></button>
+      <button type="button" id="saveBtn" class="manda"><span><b>Manda</b><small id="mandaIn"></small></span></button>
     </div>
-  </section>
-
-  <!-- STATUS LINE -->
-  <p id="statusLine" class="status-line"></p>
-
-  <!-- LOG -->
-  <section class="log">
-    <h2 class="log-title">ULTIME REGISTRAZIONI</h2>
-    <ul id="logList" class="log-list"></ul>
-    <p id="logEmpty" class="log-empty">Ancora nessun appunto salvato.</p>
-  </section>
-
-</main>
+    <input type="file" id="imageInput" accept="image/*" hidden>
+  </footer>
+</div>
 
 <div id="scelte" class="hidden"></div>
 
-<!-- SETTINGS MODAL -->
-<div id="settingsModal" class="modal hidden">
-  <div class="modal-panel">
-    <div class="modal-head">
-      <h2>Impostazioni</h2>
-      <button id="closeSettingsBtn" class="icon-btn" aria-label="Chiudi">✕</button>
-    </div>
-
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab is-active" data-tab="progetti" role="tab">PROGETTI</button>
-      <button type="button" class="tab" data-tab="vocabolario" role="tab">VOCABOLARIO</button>
-      <button type="button" class="tab" data-tab="chiavi" role="tab">CHIAVI</button>
-    </div>
-
-    <!-- TAB: PROGETTI -->
+<!-- IMPOSTAZIONI: a schermo intero, come le scelte -->
+<div id="settingsModal" class="imposta hidden" role="dialog" aria-label="Impostazioni">
+  <header class="testa">
+    <button type="button" id="closeSettingsBtn" class="tondo" aria-label="Chiudi senza salvare"><svg><use href="#i-via"/></svg></button>
+    <h2>Impostazioni</h2>
+  </header>
+  <div class="linguette" role="tablist">
+    <button type="button" class="tab is-active" data-tab="progetti" role="tab" aria-selected="true">Progetti</button>
+    <button type="button" class="tab" data-tab="vocabolario" role="tab" aria-selected="false">Parole</button>
+    <button type="button" class="tab" data-tab="chiavi" role="tab" aria-selected="false">Chiavi</button>
+  </div>
+  <div class="pannelli">
     <div class="tab-panel is-active" data-panel="progetti">
-      <label class="field-label">I tuoi progetti</label>
-      <div id="projectsList" class="proj-list"></div>
-      <div class="chip-add">
-        <input type="text" id="projectAddInput" placeholder="Nome del progetto" autocomplete="off" autocapitalize="sentences" spellcheck="false">
-        <button type="button" class="chip-add-btn" id="projectAddBtn" aria-label="Aggiungi progetto">+</button>
+      <p class="aiuto">Quelli in corso stanno per primi quando parli. Tocca lo stato per cambiarlo.</p>
+      <div class="aggiungi">
+        <input type="text" id="projectAddInput" placeholder="Nuovo progetto" aria-label="Nuovo progetto" autocomplete="off" autocapitalize="sentences" spellcheck="false">
+        <button type="button" id="projectAddBtn" aria-label="Aggiungi progetto"><svg><use href="#i-piu"/></svg></button>
       </div>
-      <p class="field-hint">Tocca l'etichetta di stato per cambiarla: fermo → in corso → background. I progetti <b>in corso</b> compaiono in cima alla schermata principale; i <b>background</b> sono quelli sempre aperti, che non finiscono mai.</p>
+      <div id="projectsList" class="righe"></div>
     </div>
-
-    <!-- TAB: VOCABOLARIO -->
     <div class="tab-panel" data-panel="vocabolario">
-      <label class="field-label">Vocabolario tecnico</label>
-      <div id="vocabChips" class="chip-list"></div>
-      <div class="chip-add">
-        <input type="text" id="vocabAddInput" placeholder="Termine, o più separati da virgola" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button type="button" class="chip-add-btn" id="vocabAddBtn" aria-label="Aggiungi termine">+</button>
+      <p class="aiuto">Parole difficili che dici spesso: la trascrizione le riconosce meglio.</p>
+      <div class="aggiungi">
+        <input type="text" id="vocabAddInput" placeholder="Una parola, o tante con la virgola" aria-label="Nuova parola" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button type="button" id="vocabAddBtn" aria-label="Aggiungi parola"><svg><use href="#i-piu"/></svg></button>
       </div>
-      <p class="field-hint">Non sono progetti: aiutano la trascrizione a riconoscere i tuoi termini tecnici quando parli veloce.</p>
+      <div id="vocabChips" class="righe"></div>
     </div>
-
-    <!-- TAB: CHIAVI -->
     <div class="tab-panel" data-panel="chiavi">
-      <label class="field-label" for="apiKeyInput">Chiave API Anthropic</label>
-      <input type="password" id="apiKeyInput" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
-
-      <label class="field-label" for="groqKeyInput">Chiave API Groq (trascrizione vocale)</label>
+      <p class="aiuto">Restano su questo telefono. Vanno solo ad Anthropic, Groq e GitHub.</p>
+      <label for="groqKeyInput">Groq, per trascrivere la voce</label>
       <input type="password" id="groqKeyInput" placeholder="gsk_…" autocomplete="off" autocapitalize="off" spellcheck="false">
-
-      <label class="field-label" for="ghTokenInput">GitHub — Personal Access Token</label>
+      <label for="apiKeyInput">Anthropic, per titolo e testo pulito</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="ghTokenInput">GitHub, il token</label>
       <input type="password" id="ghTokenInput" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false">
-
-      <label class="field-label" for="ghRepoInput">GitHub — repo (utente/nome-repo)</label>
-      <input type="text" id="ghRepoInput" placeholder="Broomohtml/backstage-note" autocomplete="off" autocapitalize="off" spellcheck="false">
-
-      <p class="field-hint">Le chiavi restano solo su questo dispositivo. Vengono inviate unicamente ad Anthropic, Groq e GitHub.</p>
-    </div>
-
-    <button id="saveSettingsBtn" class="primary-btn full">Salva impostazioni</button>
-
-    <div class="modal-foot">
-      <span class="modal-foot-ver">Versione <span id="appVersionFoot"></span></span>
-      <button type="button" id="forceUpdateBtn" class="ghost-btn">Forza aggiornamento</button>
+      <label for="ghRepoInput">GitHub, dove finiscono gli appunti</label>
+      <input type="text" id="ghRepoInput" placeholder="utente/nome-repo" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="piede-versione">
+        <span>Versione <span id="appVersionFoot"></span></span>
+        <button type="button" id="forceUpdateBtn">Forza aggiornamento</button>
+      </div>
     </div>
   </div>
+  <footer class="banco"><p id="avvisoImposta" class="stato" role="status"></p><button type="button" id="saveSettingsBtn" class="manda"><b>Salva</b></button></footer>
 </div>
 
 <script src="app.js"></script>
