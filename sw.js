@@ -4,7 +4,7 @@
 // La cache serve solo come rete di sicurezza quando il telefono è offline.
 const CACHE_NAME = 'backstage-shell';
 const SHELL_FILES = ['./', './index.html', './style.css', './app.js', './manifest.json',
-  './scelte.css', './scelte.js', './font/BarlowCondensed-Bold.woff2', './font/Nunito.woff2'];
+  './scelte.css', './scelte.js'];
 // Le foto delle scelte gia' scaricate (scelte.js): non si buttano a ogni versione.
 const FOTO_CACHE = 'backstage-foto';
 
