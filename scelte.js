@@ -7,6 +7,7 @@
 // - una risposta si scrive prima sul telefono, poi parte: senza rete non si perde;
 // - ogni risposta ha un nome suo, deciso una volta sola: mandata due volte resta una;
 // - un vocale resta sul telefono finche' il testo (o l'audio) non e' in coda;
+// - una domanda a schermo mentre parlava e' risposta solo quando il vocale e' arrivato; si puo' sempre riaprire;
 // - il numero e' quello della pagina sul PC, anche quando le altre spariscono.
 (()=>{
 const K = { dati:'backstage_scelte_v1', coda:'backstage_scelte_coda_v1', date:'backstage_scelte_date_v1',
@@ -23,7 +24,8 @@ const casa = document.getElementById('scelte');
 let dati = leggi(K.dati, null);     // l'ultimo scelte.json visto
 let bozze = leggi(K.bozze, {});     // id -> { o: indice o null, nota }
 let date = leggi(K.date, {});       // id -> { nome, o, nota } risposte gia' in coda o mandate
-let voci = leggi(K.voci, {});       // id -> { ora, testo } dell'ultimo vocale registrato con quella domanda a schermo
+let voci = leggi(K.voci, {});       // id -> [{ nome, ora, testo, arrivato, riaperta }] i vocali registrati con quella domanda a schermo
+for(const id in voci) if(!Array.isArray(voci[id])) voci[id] = [{ ...voci[id], vecchio:true }]; // fino alla v12 era uno solo
 let mazzo = [], pos = 0, aperta = false;
 let guaio = null;                   // { testo, chiavi } l'ultimo problema da far vedere
 let ultima = '';                    // conferma dell'ultima cosa mandata
@@ -90,8 +92,12 @@ function accogli(){
   }
   faiScorta();
 }
-const daFare = ()=> dati ? dati.domande.filter(d => !date[d.id]) : [];
-const intatte = ()=> daFare().filter(d => !voci[d.id]);
+// Risposta a voce: almeno un vocale arrivato e non riaperta dopo. Uno ancora sul telefono non basta.
+const detta = d => !date[d.id] && (voci[d.id] || []).some(v => v.arrivato && !v.riaperta);
+const inViaggio = d => !date[d.id] && !detta(d) && (voci[d.id] || []).some(v => !v.arrivato);
+const aperte = lista => lista.filter(d => !date[d.id] && !detta(d));
+const daFare = ()=> dati ? aperte(dati.domande) : [];
+const dette = ()=> dati ? dati.domande.filter(detta) : [];
 
 function erroreGitHub(stato, lettura){
   const e = new Error('GitHub ' + stato);
@@ -184,7 +190,7 @@ const nomeFoto = m => m.c || (m.v ? m.v : '');
 card.addEventListener('click', ()=>{
   if(!pronto() || (guaio && guaio.chiavi)){ apriChiavi(); return; }
   if(typeof recording !== 'undefined' && recording){ setStatus('Prima finisci di registrare.'); return; }
-  if(daFare().length) apri();
+  if(daFare().length || dette().length) apri();
   else aggiorna();
 });
 
@@ -204,7 +210,7 @@ function disegnaCard(){
   if(!pronto()) riga('Le scelte con le foto', 'Serve il token GitHub. Tocca per metterlo.');
   else if(guaio && guaio.chiavi) riga(guaio.testo, 'Tocca per aprire le impostazioni.');
   else if(n){
-    const prima = intatte()[0] || daFare()[0];
+    const prima = daFare().find(d => !inViaggio(d)) || daFare()[0];
     const progetti = [...new Set(daFare().map(d => d.progetto))].join(', ');
     if(prima.foto.length){
       const im = el('img');
@@ -215,6 +221,7 @@ function disegnaCard(){
     card.classList.add('piena');
     riga(n === 1 ? 'Una scelta da fare' : `${n} scelte da fare`, progetti);
   }
+  else if(dette().length) riga('Hai risposto a tutto', 'Tocca per rivedere quello che hai detto.');
   else if(!dati) riga(guaio ? guaio.testo : 'Cerco le scelte…');
   else riga('Per ora niente da scegliere', dati.arriva.length ? 'Sto preparando: ' + dati.arriva.join(', ') + '.' : '');
   const fermi = leggi(K.coda, []).length + sospesi.length;
@@ -223,9 +230,9 @@ function disegnaCard(){
 }
 
 function apri(){
-  mazzo = daFare();
-  const primo = mazzo.findIndex(d => !voci[d.id]);
-  pos = primo < 0 ? 0 : primo;
+  mazzo = dati.domande.filter(d => !date[d.id]);
+  const primo = mazzo.findIndex(d => !detta(d) && !inViaggio(d)), poi = mazzo.findIndex(d => !detta(d));
+  pos = primo >= 0 ? primo : poi >= 0 ? poi : mazzo.length; // tutte dette: si apre sul riepilogo
   aperta = true;
   ultima = '';
   viste = new Set();
@@ -270,7 +277,7 @@ function disegna(){
 }
 
 function disegnaTesta(){
-  const n = mazzo.filter(d => !date[d.id] && !voci[d.id]).length;
+  const n = aperte(mazzo).length;
   const inCoda = leggi(K.coda, []).length;
   const detto = reg ? 'Ti ascolto' : inCoda && guaio ? `${inCoda} in attesa`
     : ultima || (n === 0 ? 'Hai finito' : n === 1 ? 'Ne manca una' : `Ne mancano ${n}`);
@@ -279,7 +286,7 @@ function disegnaTesta(){
     el_.stato.textContent = detto;
   }
   while(el_.barra.children.length < mazzo.length) el_.barra.append(el('i')); // restano gli stessi, cosi' il colore passa
-  mazzo.forEach((d, i)=> el_.barra.children[i].className = (date[d.id] ? 'data ' : voci[d.id] ? 'voce ' : '') + (i === pos ? 'ora' : ''));
+  mazzo.forEach((d, i)=> el_.barra.children[i].className = (date[d.id] ? 'data ' : detta(d) ? 'voce ' : inViaggio(d) ? 'viaggio ' : '') + (i === pos ? 'ora' : ''));
 
   el_.avviso.textContent = '';
   const v = sospesi.find(x => x.errore);
@@ -332,15 +339,41 @@ function parole(d){
   const f = document.createDocumentFragment();
   if(d.testo) f.append(el('p', 'sc-testo', d.testo));
   if(d.lista.length){ const l = el('ol', 'sc-lista'); d.lista.forEach(x => l.append(el('li', '', x))); f.append(l); }
-  const v = el('p', 'sc-tuo');
-  v.textContent = tuoVocale(d);
+  const v = el('div', 'sc-tuo');
+  scriviTuo(v, d);
   f.append(v);
   return f;
 }
-function tuoVocale(d){
-  const v = voci[d.id];
-  return !v ? '' : v.testo ? `Alle ${v.ora} hai detto: «${v.testo}»` : `C'è un tuo vocale delle ${v.ora}.`;
+// Tutti i vocali di questa domanda, dal primo all'ultimo, e a che punto sono
+function scriviTuo(w, d){
+  w.textContent = '';
+  const miei = voci[d.id] || [];
+  if(detta(d)) w.append(el('p', 'sc-arrivato', 'Risposto a voce, arrivato'));
+  miei.forEach(v => w.append(el('p', '', (v.testo ? `Alle ${v.ora} hai detto: «${v.testo}»` : `C'è un tuo vocale delle ${v.ora}.`)
+    + (v.arrivato ? '' : ' Non è ancora partito.'))));
+  if(detta(d)) w.append(tasto('sc-riapri', 'Non ho finito, riaprila', ()=>{
+    miei.forEach(v =>{ if(v.arrivato) v.riaperta = true; });
+    scrivi(K.voci, voci);
+    ultima = '';
+    aggiornaTuo();
+  }));
 }
+// Un vocale e' cambiato di stato: si riscrive solo quello, senza toccare scorrimento e tastiera
+function aggiornaTuo(){
+  if(!aperta) return;
+  const d = mazzo[pos], w = casa.querySelector('.sc-tuo');
+  if(d && w) scriviTuo(w, d);
+  else if(!d){ const giu = el_.corpo.scrollTop; el_.corpo.textContent = ''; disegnaFine(el_.corpo); el_.corpo.scrollTop = giu; }
+  disegnaTesta();
+}
+function mostraTuo(nome){
+  const p = aperta && casa.querySelector('.sc-tuo'), d = mazzo[pos];
+  if(p && d && (voci[d.id] || []).some(x => x.nome === nome)) p.scrollIntoView({ block:'nearest' });
+}
+const segnaVoce = (nome, pezzo)=>{
+  Object.values(voci).forEach(l => l.forEach(v =>{ if(v.nome === nome) Object.assign(v, pezzo); }));
+  scrivi(K.voci, voci);
+};
 function suoni(d){
   const w = el('div', 'sc-suoni');
   d.suoni.forEach(s=>{
@@ -453,7 +486,10 @@ function disegnaPiede(){
   const avanti = d ? tasto('sc-avanti', '', ()=>{
       if(Date.now() - arrivo < 350) return; // il secondo colpo di un doppio tocco salterebbe una domanda
       if(daMandare(d)) manda_(d);
-      vai(pos + 1);
+      else if(!trascrivo) ultima = ''; // la conferma si e' vista: torna quante ne mancano
+      let i = pos + 1;
+      while(mazzo[i] && detta(mazzo[i])) i++; // quelle gia' dette a voce non si ripropongono
+      vai(i);
     })
                    : tasto('sc-avanti', 'Chiudi', chiudi);
   const fila = el('div', 'sc-fila-piede');
@@ -499,18 +535,25 @@ function vai(i){
 
 function disegnaFine(c){
   const t = el('div', 'sc-domanda');
-  const saltate = mazzo.filter(d => !date[d.id] && !voci[d.id]);
+  const partono = aperte(mazzo).filter(inViaggio), saltate = aperte(mazzo).filter(d => !inViaggio(d)), gia = mazzo.filter(detta);
   const mai = saltate.filter(d => !viste.has(d.id)).length; // arrivate adesso
-  t.append(el('h1', '', !saltate.length ? 'Hai finito' : !mai ? 'Queste le hai saltate' : mai < saltate.length ? 'Queste sono ancora aperte'
+  t.append(el('h1', '', !saltate.length ? (partono.length ? 'Il vocale non è ancora partito' : 'Hai finito')
+    : !mai ? 'Queste le hai saltate' : mai < saltate.length ? 'Queste sono ancora aperte'
     : mai === 1 ? 'È arrivata una domanda nuova' : `Sono arrivate ${mai} domande nuove`));
-  t.append(el('p', 'sc-testo', saltate.length ? 'Se vuoi, tocca e rispondi adesso.' : 'Le tue risposte arrivano alle chat, che le mettono al lavoro.'));
-  const r = el('div', 'sc-risposte');
-  saltate.forEach(d=>{
-    const b = tasto('sc-o', '', ()=> vai(mazzo.indexOf(d)));
-    b.append(el('b', '', `${d.n}. ${d.titolo}`));
-    r.append(b);
-  });
-  t.append(r);
+  t.append(el('p', 'sc-testo', saltate.length ? 'Se vuoi, tocca e rispondi adesso.'
+    : partono.length ? 'È salvato qui. Finché non parte, queste restano aperte.' : 'Le tue risposte arrivano alle chat, che le mettono al lavoro.'));
+  const elenco = lista =>{
+    const r = el('div', 'sc-risposte');
+    lista.forEach(d=>{
+      const b = tasto('sc-o', '', ()=> vai(mazzo.indexOf(d)));
+      b.append(el('b', '', `${d.n}. ${d.titolo}`));
+      r.append(b);
+    });
+    t.append(r);
+  };
+  elenco(saltate);
+  if(partono.length){ if(saltate.length) t.append(el('p', 'sc-gruppo', 'Con un vocale non ancora partito')); elenco(partono); }
+  if(gia.length){ t.append(el('p', 'sc-gruppo', 'Risposte a voce, arrivate. Tocca per aggiungere qualcosa.')); elenco(gia); }
   c.append(t);
 }
 
@@ -560,6 +603,7 @@ async function lavoraCoda(conferma){
     if(!primo) break;
     try{
       await metti(`scelte/risposte/${primo.nome}.json`, b64(JSON.stringify(primo.corpo, null, 1)), primo.messaggio);
+      if(primo.corpo.tipo === 'vocale') segnaVoce(primo.nome, { arrivato:true });
       scrivi(K.coda, leggi(K.coda, []).filter(x => x.nome !== primo.nome));
       partite++;
       guaio = null;
@@ -569,7 +613,7 @@ async function lavoraCoda(conferma){
     }
   }
   if(partite && !guaio) ultima = conferma || (partite === 1 ? 'Risposta arrivata' : `${partite} risposte arrivate`);
-  if(aperta) disegnaTesta(); else disegnaCard();
+  if(aperta){ if(partite) aggiornaTuo(); else disegnaTesta(); } else disegnaCard();
 }
 
 // ---------- voce ----------
@@ -591,7 +635,16 @@ function aggiornaVoce(b = casa.querySelector('.sc-voce')){
 function segnaSchermo(){
   const d = mazzo[pos];
   if(!reg || !d) return;
-  reg.schermo.push({ s: Math.round((Date.now() - reg.t0) / 1000), n:d.n, id:d.id });
+  reg.schermo.push({ ms: Date.now() - reg.t0, n:d.n, id:d.id });
+}
+// Le domande di cui il vocale parla, per quanto se ne sa: quelle rimaste a schermo almeno due secondi.
+// Una vista di passaggio resta aperta: meglio richiederla che darla per risposta.
+const ABBASTANZA = 2000;
+function trattate(schermo, durata){
+  const quanto = {};
+  schermo.forEach((x, i)=> quanto[x.id] = (quanto[x.id] || 0) + (i + 1 < schermo.length ? schermo[i+1].ms : durata) - x.ms);
+  const lunga = Math.max(...Object.values(quanto));
+  return Object.keys(quanto).filter(id => quanto[id] >= ABBASTANZA || quanto[id] === lunga);
 }
 async function iniziaVoce(){
   if(accendo) return;
@@ -628,20 +681,20 @@ async function finitaVoce(io){
   if(reg === io){ reg = null; clearInterval(io.orologio); aggiornaVoce(); }
   const blob = new Blob(io.pezzi, { type: io.mr.mimeType || 'audio/webm' });
   if(blob.size < 1000){ ultima = 'Vocale troppo corto, riprova'; if(aperta) disegnaTesta(); return; }
-  const adesso = new Date();
+  const adesso = new Date(), risposte = trattate(io.schermo, adesso - io.t0);
   const visti = [...new Set(io.schermo.map(x => x.id))];
   const v = { nome: nomeNuovo('vocale'), blob, meta:{ v:1, tipo:'vocale', ora:oraLocale(adesso), giro:dati.giro,
-    durata_s: Math.round((adesso - io.t0) / 1000), a_schermo: io.schermo,
+    durata_s: Math.round((adesso - io.t0) / 1000), a_schermo: io.schermo.map(x => ({ s:Math.round(x.ms / 1000), n:x.n, id:x.id })), segnate: risposte,
     toccate: visti.map(id => mazzo.find(d => d.id === id)).filter(d => d && scelta(d).o !== null)
       .map(d => ({ n:d.n, id:d.id, opzione:d.opzioni[scelta(d).o].t, mandata: !!date[d.id] && !daMandare(d) })),
     aperte: mazzo.filter(d => !date[d.id]).map(d => ({ n:d.n, id:d.id, titolo:d.titolo, opzioni:d.opzioni.map(o => o.t) })) } };
   const salvato = await cassa('readwrite', s => s.put(v)).then(()=> true, ()=> false);
   if(!salvato) v.soloInMemoria = true;
   sospesi.push(v);
-  visti.forEach(id => voci[id] = { ora:`${due(adesso.getHours())}:${due(adesso.getMinutes())}` });
+  risposte.forEach(id => (voci[id] = voci[id] || []).push({ nome:v.nome, ora:`${due(adesso.getHours())}:${due(adesso.getMinutes())}` }));
   scrivi(K.voci, voci);
   ultima = 'Trascrivo il vocale…';
-  if(aperta) disegnaTesta();
+  aggiornaTuo();
   lavoraVocali();
 }
 
@@ -666,22 +719,21 @@ let trascrivo = false;
 async function lavoraVocali(tutti){
   if(trascrivo) return;
   trascrivo = true;
-  for(const v of [...sospesi]){
+  const provati = new Set();
+  for(let v; v = sospesi.find(x => !provati.has(x)); ){ // si riguarda ogni volta: ne puo' arrivare uno mentre si trascrive
+    provati.add(v);
     if(v.errore && !v.rete && !tutti) continue; // dopo un no di Groq si riprova solo col tasto
     try{
       const testo = await transcribeWithGroq(v.blob);
       if(!testo) throw new Error('vuoto');
       inCoda(v.nome, { ...v.meta, testo }, 'Scelte: un vocale');
       await togliVocale(v);
-      v.meta.a_schermo.forEach(x => { if(voci[x.id]) voci[x.id].testo = testo; });
-      scrivi(K.voci, voci);
+      segnaVoce(v.nome, { testo });
       ultima = 'Vocale salvato';
-      if(aperta){
-        disegnaTesta();
-        const p = casa.querySelector('.sc-tuo');
-        if(p && mazzo[pos]){ p.textContent = tuoVocale(mazzo[pos]); p.scrollIntoView({ block:'nearest' }); }
-      }
+      aggiornaTuo();
+      mostraTuo(v.nome);
       await spedisci('Vocale arrivato');
+      mostraTuo(v.nome); // sotto e' comparso il tasto per riaprirla
     }catch(e){
       const c = (e.message.match(/^Groq (\d+)/) || [])[1];
       v.rete = !c && e.message !== 'vuoto';
@@ -716,7 +768,7 @@ async function mandaAudio(v){
 }
 async function buttaVocale(v){
   await togliVocale(v);
-  (v.meta.a_schermo || []).forEach(x => delete voci[x.id]);
+  Object.keys(voci).forEach(id =>{ voci[id] = voci[id].filter(x => x.nome !== v.nome); if(!voci[id].length) delete voci[id]; });
   scrivi(K.voci, voci);
   if(aperta) disegnaDomanda();
 }
@@ -921,6 +973,19 @@ function apriLente(d, i, da){
 }
 
 // ---------- avvio ----------
+// Fino alla v12 non si scriveva se un vocale era arrivato. Lo era se non aspetta piu' da nessuna parte.
+// Se l'archivio dei vocali non si legge (sicuro = false) decide solo quello che si sa per certo.
+function vociVecchie(sicuro){
+  if(!Object.values(voci).some(l => l.some(v => v.vecchio))) return;
+  const attesa = leggi(K.coda, []).filter(x => x.corpo.tipo === 'vocale').map(x => ({ nome:x.nome, meta:x.corpo })).concat(sospesi);
+  for(const id in voci) for(const v of voci[id]) if(v.vecchio){
+    const suo = attesa.filter(x => x.meta.a_schermo.some(y => y.id === id)).pop();
+    if(suo) v.nome = suo.nome;
+    else v.arrivato = sicuro || !!v.testo;
+    delete v.vecchio;
+  }
+  scrivi(K.voci, voci);
+}
 function riparti(){ lavoraVocali(); spedisci(); disegnaAvvisi(); }
 addEventListener('online', ()=>{ riparti(); aggiorna(); });
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ riparti(); aggiorna(); } });
@@ -935,10 +1000,11 @@ document.getElementById('saveSettingsBtn').addEventListener('click', ()=>{ guaio
 
 disegnaCard();
 disegnaAvvisi();
-cassa('readonly', s => s.getAll()).then(v =>{ sospesi = v.concat(sospesi); disegnaCard(); riparti(); }, ()=> riparti());
+const pronte = cassa('readonly', s => s.getAll()).then(v =>{ sospesi = v.concat(sospesi); return true; }, ()=> false)
+  .then(sicuro =>{ vociVecchie(sicuro); disegnaCard(); riparti(); });
 const daNotifica = location.hash === '#scelte';
 if(daNotifica) history.replaceState(null, '', location.pathname + location.search);
-aggiorna().then(()=>{ if(daNotifica) entra(); });
+pronte.then(aggiorna).then(()=>{ if(daNotifica) entra(); });
 if('serviceWorker' in navigator)
   navigator.serviceWorker.addEventListener('message', e =>{ if(e.data === 'scelte') aggiorna().then(entra); });
 })();
