@@ -10,7 +10,8 @@
 // - il numero e' quello della pagina sul PC, anche quando le altre spariscono.
 (()=>{
 const K = { dati:'backstage_scelte_v1', coda:'backstage_scelte_coda_v1', date:'backstage_scelte_date_v1',
-            bozze:'backstage_scelte_bozze_v1', voci:'backstage_scelte_voci_v1' };
+            bozze:'backstage_scelte_bozze_v1', voci:'backstage_scelte_voci_v1',
+            avvisi:'backstage_scelte_avvisi_v1' };
 const FOTO_CACHE = 'backstage-foto'; // lo stesso nome e' in sw.js, che non deve svuotarla
 
 const leggi = (k, vuoto)=>{ try{ return JSON.parse(localStorage.getItem(k)) || vuoto; }catch(e){ return vuoto; } };
@@ -200,6 +201,12 @@ card.addEventListener('click', ()=>{
   if(daFare().length) apri();
   else aggiorna();
 });
+
+// Da una notifica si arriva dritti alle scelte
+function entra(){
+  if(aperta || !pronto() || !daFare().length || (typeof recording !== 'undefined' && recording)) return;
+  apri();
+}
 
 function disegnaCard(){
   card.classList.remove('hidden');
@@ -728,6 +735,76 @@ async function buttaVocale(v){
   if(aperta) disegnaDomanda();
 }
 
+// ---------- notifiche ----------
+// Le manda il PC quando ci sono domande nuove (avvisa.py). L'iscrizione di questo telefono va nel repo privato,
+// un file per iscrizione. Il permesso si chiede solo dentro al tocco: iOS non lo mostra altrimenti, e dopo un no
+// non lo richiede piu'.
+const PUBBLICA = 'BMXtunZ7MNJRqGqy1OzADjCNm9mT4yfew5aQ0ORChnKZGMakyp6D-CiGpi6fksiCtEchn9TciJTWyo3zqEaf_Cw';
+const riga = el('div', 'sc-avvisi hidden');
+riga.setAttribute('aria-live', 'polite');
+card.after(riga);
+let attivo = false;
+const chiaveMia = s => !s.options || !s.options.applicationServerKey
+  || btoa(String.fromCharCode(...new Uint8Array(s.options.applicationServerKey))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'') === PUBBLICA;
+
+function scriviAvvisi(testo, tasto_){
+  riga.replaceChildren(...[testo && el('p', '', testo), tasto_ && tasto('', tasto_, attivaAvvisi)].filter(Boolean));
+  riga.classList.toggle('hidden', !testo && !tasto_);
+}
+async function disegnaAvvisi(){
+  if(attivo) return;
+  if(!pronto()) return scriviAvvisi();
+  if(!('PushManager' in window && 'Notification' in window && 'serviceWorker' in navigator))
+    return scriviAvvisi(navigator.standalone === false ? 'Per le notifiche apri Backstage dalla schermata Home.'
+      : navigator.standalone ? 'Per le notifiche serve iOS 16.4 o più nuovo.' : '');
+  if(Notification.permission === 'denied')
+    return scriviAvvisi(navigator.standalone ? 'Notifiche spente. Si riaccendono da Impostazioni, Notifiche, Backstage.' : 'Notifiche bloccate nel browser.');
+  // il tasto si disegna subito, senza aspettare: comparendo dopo sposterebbe "Tocca per parlare" sotto il dito
+  if(Notification.permission !== 'granted') return scriviAvvisi('', 'Attiva le notifiche');
+  if(!leggi(K.avvisi, {}).id && riga.classList.contains('hidden')) scriviAvvisi('', 'Attiva le notifiche');
+  try{
+    const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if(attivo) return;
+    if(!s || !chiaveMia(s)) return scriviAvvisi('', 'Attiva le notifiche');
+    await salvaAvvisi(s);
+    scriviAvvisi();
+  }catch(e){ scriviAvvisi('Notifiche non ancora attive. ' + spiega(e).testo); }
+}
+async function attivaAvvisi(){
+  if(attivo) return;
+  attivo = true;
+  const permesso = Notification.requestPermission(); // prima di ogni attesa, dentro al tocco
+  riga.querySelector('button').disabled = true;
+  let detto = '';
+  try{
+    if(await permesso === 'granted'){
+      const dove = (await navigator.serviceWorker.ready).pushManager;
+      const vecchia = await dove.getSubscription();
+      if(vecchia && !chiaveMia(vecchia)) await vecchia.unsubscribe();
+      const s = await dove.subscribe({ userVisibleOnly:true, applicationServerKey:PUBBLICA });
+      detto = 'salvo';
+      await salvaAvvisi(s);
+      attivo = false;
+      return scriviAvvisi('Notifiche attive.');
+    }
+  }catch(e){
+    attivo = false;
+    return detto ? scriviAvvisi('Notifiche non ancora attive. ' + spiega(e).testo)
+                 : scriviAvvisi('Non sono riuscito ad attivarle.', 'Riprova');
+  }
+  attivo = false;
+  disegnaAvvisi();
+}
+async function salvaAvvisi(s){
+  const j = s.toJSON();
+  const id = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(j.endpoint))),
+    b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  if(leggi(K.avvisi, {}).id === id) return;
+  await metti(`scelte/iscrizioni/${id}.json`, b64(JSON.stringify({ v:1, endpoint:j.endpoint, p256dh:j.keys.p256dh,
+    auth:j.keys.auth, ora:oraLocale() }, null, 1)), 'Notifiche: un telefono');
+  scrivi(K.avvisi, { id });
+}
+
 // ---------- lente: la foto a schermo intero ----------
 // Due dita per ingrandire, doppio tocco per entrare e uscire. Passando da una foto
 // all'altra coi tasti l'ingrandimento resta: si confronta lo stesso punto.
@@ -858,7 +935,7 @@ function apriLente(d, i, da){
 }
 
 // ---------- avvio ----------
-function riparti(){ lavoraVocali(); spedisci(); }
+function riparti(){ lavoraVocali(); spedisci(); disegnaAvvisi(); }
 addEventListener('online', ()=>{ riparti(); aggiorna(); });
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ riparti(); aggiorna(); } });
 let battiti = 0;
@@ -871,6 +948,11 @@ setInterval(()=>{ // finche' qualcosa aspetta solo la rete, si riprova
 document.getElementById('saveSettingsBtn').addEventListener('click', ()=>{ guaio = null; riparti(); aggiorna(); if(aperta) disegnaTesta(); });
 
 disegnaCard();
+disegnaAvvisi();
 cassa('readonly', s => s.getAll()).then(v =>{ sospesi = v.concat(sospesi); disegnaCard(); riparti(); }, ()=> riparti());
-aggiorna();
+const daNotifica = location.hash === '#scelte';
+if(daNotifica) history.replaceState(null, '', location.pathname + location.search);
+aggiorna().then(()=>{ if(daNotifica) entra(); });
+if('serviceWorker' in navigator)
+  navigator.serviceWorker.addEventListener('message', e =>{ if(e.data === 'scelte') aggiorna().then(entra); });
 })();
