@@ -1,7 +1,7 @@
 // ---------- le scelte con le foto ----------
 // Legge scelte/scelte.json e le foto dal repo privato degli appunti e rimanda ogni
 // risposta come file a parte in scelte/risposte/. Li prepara e li raccoglie scelte-pc.py.
-// Usa da app.js: getSettings, ghRequest, transcribeWithGroq, openSettings, recording.
+// Usa da app.js: getSettings, ghRequest, transcribeWithGroq, openSettings, setStatus, recording, muovi.
 //
 // Regole che tengono in piedi il giro:
 // - una risposta si scrive prima sul telefono, poi parte: senza rete non si perde;
@@ -30,19 +30,6 @@ let ultima = '';                    // conferma dell'ultima cosa mandata
 let sospesi = [];                   // vocali ancora solo sul telefono
 let viste = new Set();              // domande passate a schermo da quando e' aperta
 
-// ---------- movimento ----------
-// Pochi e brevi. Un movimento nuovo prende il posto di quello in corso, e con "riduci movimento" non parte niente.
-const FUORI = 'cubic-bezier(0.23, 1, 0.32, 1)', FOGLIO = 'cubic-bezier(0.32, 0.72, 0, 1)';
-const calma = matchMedia('(prefers-reduced-motion: reduce)');
-const inMoto = new WeakMap();
-function muovi(e, passi, durata, curva = FUORI){
-  if(inMoto.has(e)) inMoto.get(e).cancel();
-  if(calma.matches || !e.animate) return null;
-  const a = e.animate(passi, { duration:durata, easing:curva });
-  inMoto.set(e, a);
-  return a;
-}
-
 function el(tag, classe, testo){
   const e = document.createElement(tag);
   if(classe) e.className = classe;
@@ -67,8 +54,7 @@ function nomeNuovo(cosa){
 }
 const pronto = ()=>{ const s = getSettings(); return !!(s.ghToken && s.ghRepo); };
 function apriChiavi(){
-  openSettings();
-  document.querySelector('.tab[data-tab="chiavi"]').click();
+  openSettings('chiavi');
 }
 
 // ---------- domande ----------
