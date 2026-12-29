@@ -149,6 +149,7 @@ async function faiScorta(){ // una alla volta, cosi' la foto davanti agli occhi 
   try{
     for(const d of mazzo.slice(pos).concat(mazzo.slice(0, pos)))
       for(const f of d.foto.map(x => x.f).concat(d.suoni.flatMap(s => s.f))) await media(f);
+    for(const d of mazzo) for(const x of d.foto) if(x.video) await media(x.video); // pesano: per ultimi
   }catch(e){ /* la foto che manca lo dice da sola quando serve */ }
   scorta = false;
 }
@@ -161,28 +162,34 @@ function quadro(d, i){
     const chiesta = performance.now();
     q.textContent = '';
     q.classList.remove('manca');
-    media(m.f).then(async url=>{
-      if(m.video){
-        const v = el('video');
-        v.controls = true; v.playsInline = true; v.preload = 'none'; v.poster = url;
-        v.src = await media(m.video);
-        q.replaceChildren(v);
-        return;
-      }
+    media(m.f).then(url=>{
       const im = el('img');
       im.alt = m.c || d.titolo;
       im.draggable = false;
       im.onload = ()=>{ if(performance.now() - chiesta > 150) muovi(im, [{ opacity:0 }, { opacity:1 }], 150); }; // solo se si e' fatta aspettare
       im.src = url;
       q.replaceChildren(im);
+      if(m.video) filmato(q, m, im, url);
     }).catch(()=>{
       q.classList.add('manca');
       q.replaceChildren(tasto('sc-riprova', 'Foto non caricata. Tocca per riprovare.', e=>{ e.stopPropagation(); prova(); }));
     });
   };
   prova();
-  if(!m.video) q.addEventListener('click', ()=>{ if(q.querySelector('img')) apriLente(d, i, q); });
+  q.addEventListener('click', ()=>{ if(q.querySelector('img')) apriLente(d, i, q); });
   return q;
+}
+// La foto ferma si vede subito; il filmato prende il suo posto solo quando c'e'. Se non arriva o non parte, torna la foto.
+function filmato(q, m, im, url){
+  const no = ()=> q.replaceChildren(im, tasto('sc-nofilm', 'Filmato non caricato. Riprova.', e=>{ e.stopPropagation(); q.replaceChildren(im); filmato(q, m, im, url); }));
+  media(m.video).then(u=>{
+    const v = el('video');
+    v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.poster = url;
+    v.setAttribute('aria-label', nomeFoto(m) || 'Filmato');
+    v.onerror = no;
+    v.src = u;
+    q.replaceChildren(v);
+  }).catch(no);
 }
 const nomeFoto = m => m.c || (m.v ? m.v : '');
 
