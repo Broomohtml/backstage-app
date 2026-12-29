@@ -24,6 +24,27 @@ self.addEventListener('activate', (event)=>{
   self.clients.claim();
 });
 
+// ---------- notifiche ----------
+// Le manda il PC (avvisa.py). Dentro c'e' solo un numero: il testo si scrive qui e resta generico.
+// iOS vuole che ogni messaggio mostri qualcosa, sennò toglie il permesso: si mostra anche se il numero non si legge.
+self.addEventListener('push', (event)=>{
+  let d = {};
+  try{ d = event.data.json() || {}; }catch(e){ /* messaggio vuoto o rovinato */ }
+  const n = Number.isInteger(d.n) && d.n > 0 ? d.n : 0;
+  const titolo = d.prova ? 'Le notifiche funzionano' : n === 1 ? 'Una scelta nuova' : n ? `${n} scelte nuove` : 'Scelte nuove';
+  event.waitUntil(self.registration.showNotification(titolo, { icon:'icon-192.png', tag:'scelte-' + (d.giro || 'x') }));
+});
+
+self.addEventListener('notificationclick', (event)=>{
+  event.notification.close();
+  event.waitUntil((async ()=>{
+    const aperte = await self.clients.matchAll({ type:'window', includeUncontrolled:true });
+    if(!aperte.length) return self.clients.openWindow('./index.html#scelte');
+    aperte[0].postMessage('scelte');
+    return aperte[0].focus();
+  })());
+});
+
 self.addEventListener('fetch', (event)=>{
   const req = event.request;
 
