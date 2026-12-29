@@ -2,7 +2,7 @@
 // Cambia SOLO questo numero a ogni modifica, prima di ricaricare i file su GitHub.
 // Compare accanto a BACKSTAGE in alto: serve a capire a colpo d'occhio
 // se il telefono sta girando la versione vecchia o quella nuova.
-const APP_VERSION = 'v10';
+const APP_VERSION = 'v11';
 
 // ---------- storage helpers ----------
 const SETTINGS_KEY = 'backstage_settings_v1';
@@ -604,12 +604,15 @@ saveBtn.addEventListener('click', async ()=>{
 document.getElementById('forceUpdateBtn').addEventListener('click', async ()=>{
   setStatus('Aggiorno…');
   try{
+    let avvisi = false; // togliere il service worker spegnerebbe le notifiche: se sono attive si aggiorna e basta
     if('serviceWorker' in navigator){
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r => r.unregister()));
+      for(const r of regs) if(r.pushManager && await r.pushManager.getSubscription().catch(()=> null)) avvisi = true;
+      await Promise.all(regs.map(r => avvisi ? r.update() : r.unregister()));
     }
     if(window.caches){
-      const keys = await caches.keys();
+      // col service worker al suo posto la copia dell'app resta: serve ad aprirla senza rete, e con la rete non si usa
+      const keys = (await caches.keys()).filter(k => !(avvisi && k === 'backstage-shell'));
       await Promise.all(keys.map(k => caches.delete(k)));
     }
   }catch(e){
