@@ -53,6 +53,7 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
 .sc-barra{flex:none;display:flex;gap:3px;padding:0 var(--lato) 8px}
 .sc-barra i{flex:1;height:4px;border-radius:2px;background:var(--riga)}
 .sc-barra .data,.sc-barra .voce{background:var(--fatto)}
+.sc-barra .viaggio{background:repeating-linear-gradient(90deg,var(--fatto) 0 5px,var(--riga) 5px 8px)}
 .sc-barra .ora{background:var(--forte)}
 .sc-avviso:empty{display:none}
 .sc-avviso{flex:none;margin:0 var(--lato) 8px;padding:13px;border-radius:12px;background:var(--carta);border:1px solid var(--forte);font-size:16px}
@@ -67,7 +68,10 @@ html.sc-ferma,html.sc-ferma body{overflow:hidden}
   border-radius:.25em;background:var(--forte);color:var(--sulforte);vertical-align:baseline;letter-spacing:0;
 }
 .sc-testo{text-wrap:pretty}
-.sc-tuo{font-weight:600;scroll-margin-bottom:21px}
+.sc-tuo{display:flex;flex-direction:column;gap:8px;font-weight:600;scroll-margin-bottom:21px}
+.sc-arrivato{color:var(--consiglio)}
+.sc-riapri{align-self:flex-start;min-height:44px;padding:0 13px;border:1px solid var(--riga);border-radius:10px;background:none;font-weight:600!important}
+.sc-gruppo{margin-top:8px!important;color:var(--piano);font-weight:600}
 .sc-tuo:empty{display:none}
 .sc-lista{padding-left:21px}
 
